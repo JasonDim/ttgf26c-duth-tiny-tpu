@@ -1,7 +1,7 @@
 # Tiny Tapeout project information
 project:
   title:        "TPU 2x2"
-  author:       "ΤΟ_ΟΝΟΜΑ_ΣΟΥ"
+  author:       "Duth Team"
   discord:      ""
   description:  "Systolic 2x2 matrix multiply, signed 3-bit"
   language:     "SystemVerilog"
