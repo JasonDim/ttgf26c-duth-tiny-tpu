@@ -1,25 +1,25 @@
-# TPU 2x2 — Systolic array πολλαπλασιασμού πινάκων (Tiny Tapeout)
+# TPU 2x2 — Systolic array matrix multiplier (Tiny Tapeout)
 
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
-Ψηφιακό chip για το [Tiny Tapeout](https://tinytapeout.com) που πολλαπλασιάζει δύο πίνακες 2x2 με **signed 3-bit** στοιχεία, χρησιμοποιώντας ένα **systolic array** από 4 processing elements (PE). Κάθε στοιχείο του αποτελέσματος είναι **signed 7-bit**.
+A digital chip for [Tiny Tapeout](https://tinytapeout.com) that multiplies two 2x2 matrices with **signed 3-bit** elements, using a **systolic array** of 4 processing elements (PEs). Each element of the result is a **signed 7-bit** value.
 
 - **Top module:** `tt_um_tpu_2x2`
-- **Γλώσσα:** SystemVerilog
-- **Μέγεθος:** 1x1 tile
-- **Ρολόι:** 10 MHz
-- **Διάρκεια ενός πολλαπλασιασμού:** 7 κύκλοι ρολογιού μετά το `start`
+- **Language:** SystemVerilog
+- **Size:** 1x1 tile
+- **Clock:** 10 MHz
+- **Duration of one multiplication:** 7 clock cycles after `start`
 
-## Πώς δουλεύει (περίληψη)
+## How it works (summary)
 
-`C = A × B`, όπου:
+`C = A × B`, where:
 
 ```
 C00 = A00·B00 + A01·B10        C01 = A00·B01 + A01·B11
 C10 = A10·B00 + A11·B10        C11 = A10·B01 + A11·B11
 ```
 
-Κάθε PE συσσωρεύει τα γινόμενα για ένα στοιχείο του C (MAC: `acc += a·b`). Τα στοιχεία του A ρέουν οριζόντια και του B κάθετα, με καθυστέρηση ενός κύκλου ανά PE. Ένας μικρός controller (μετρητής 3 bit) δίνει τα δεδομένα στη σωστή, «λοξή», σειρά.
+Each PE accumulates the products for one element of C (MAC: `acc += a·b`). The elements of A flow horizontally and the elements of B flow vertically, with a one-cycle delay per PE. A small controller (a 3-bit counter) feeds the data in the correct, "skewed" order.
 
 ```
           b_col0        b_col1
@@ -31,115 +31,115 @@ a_row0 ──► PE00 ──a──► PE01
 a_row1 ──► PE10 ──a──► PE11
 ```
 
-Αναλυτική εξήγηση στο [`docs/design_notes.md`](docs/design_notes.md) και χρήση του chip στο [`docs/info.md`](docs/info.md).
+A detailed explanation is in [`docs/design_notes.md`](docs/design_notes.md), and how to use the chip is in [`docs/info.md`](docs/info.md).
 
-## Δομή του repo
+## Repository structure
 
 ```
 .
-├── info.yaml              # Πληροφορίες project για το Tiny Tapeout (pinout, source files)
+├── info.yaml              # Tiny Tapeout project information (pinout, source files)
 ├── src/
-│   ├── project.v         # tt_um_tpu_2x2 (top): pins, edge detect του start, επιλογή εξόδου
-│   ├── controller.sv      # my_controller: μετρητής κύκλων και τροφοδοσία δεδομένων
-│   ├── array.sv           # my_array: 4 PE σε πλέγμα 2x2
-│   └── PE.sv              # my_pe: συσσωρευτής (MAC) και καταχωρητές pass-through
+│   ├── project.v          # tt_um_tpu_2x2 (top): pins, start edge detect, output selection
+│   ├── controller.sv      # my_controller: cycle counter and data feeding
+│   ├── array.sv           # my_array: 4 PEs in a 2x2 grid
+│   └── PE.sv              # my_pe: accumulator (MAC) and pass-through registers
 ├── sim/
-│   └── tb_tpu.sv          # Testbench SystemVerilog (Icarus Verilog → wave.vcd για Surfer)
-├── test/                  # Tests του Tiny Tapeout (cocotb), τρέχουν αυτόματα στο GitHub Actions
+│   └── tb_tpu.sv          # SystemVerilog testbench (Icarus Verilog → wave.vcd for Surfer)
+├── test/                  # Tiny Tapeout tests (cocotb), run automatically on GitHub Actions
 │   ├── test.py
 │   ├── tb.v
 │   └── Makefile
 ├── docs/
-│   ├── info.md            # Datasheet (πώς δουλεύει / πώς το δοκιμάζεις)
-│   └── design_notes.md    # Αναλυτική τεκμηρίωση σχεδιασμού
-└── reports/               # Logs προσομοίωσης, waveforms και reports physical design
+│   ├── info.md            # Datasheet (how it works / how to test it)
+│   └── design_notes.md    # Detailed design documentation
+└── reports/               # Simulation logs, waveforms and physical design reports
 ```
 
 ## Pinout
 
-| Pin          | Κατεύθυνση | Λειτουργία                                        |
-|--------------|-----------|----------------------------------------------------|
-| `ui[0]`      | in        | `start` (ανερχόμενη ακμή ξεκινά τον υπολογισμό)     |
-| `ui[2:1]`    | in        | `read_sel`: 00=C00, 01=C01, 10=C10, 11=C11          |
-| `uio[2:0]`   | in        | `a` (signed 3-bit)                                  |
-| `uio[5:3]`   | in        | `b` (signed 3-bit)                                  |
-| `uo[6:0]`    | out       | `c` (επιλεγμένο αποτέλεσμα, signed 7-bit)           |
-| `uo[7]`      | out       | `done`                                              |
+| Pin          | Direction | Function                                            |
+|--------------|-----------|------------------------------------------------------|
+| `ui[0]`      | in        | `start` (a rising edge starts the computation)       |
+| `ui[2:1]`    | in        | `read_sel`: 00=C00, 01=C01, 10=C10, 11=C11           |
+| `uio[2:0]`   | in        | `a` (signed 3-bit)                                   |
+| `uio[5:3]`   | in        | `b` (signed 3-bit)                                   |
+| `uo[6:0]`    | out       | `c` (selected result, signed 7-bit)                  |
+| `uo[7]`      | out       | `done`                                               |
 
-## Πρωτόκολλο χρήσης
+## Usage protocol
 
-Κύκλος 0 είναι εκείνος όπου το `start` είναι ψηλά.
+Cycle 0 is the cycle in which `start` is high.
 
-| Κύκλος | `a` (uio[2:0]) | `b` (uio[5:3]) |
-|--------|----------------|----------------|
-| 0      | —              | — (`start`=1)  |
-| 1      | αγνοείται      | αγνοείται      |
-| 2      | A00            | B00            |
-| 3      | A10            | B01            |
-| 4      | A01            | B10            |
-| 5      | A11            | B11            |
-| 6      | αγνοείται      | αγνοείται      |
-| 7      | `done` = 1 — διάβασε το αποτέλεσμα με `read_sel` |
+| Cycle | `a` (uio[2:0]) | `b` (uio[5:3]) |
+|-------|----------------|----------------|
+| 0     | —              | — (`start`=1)  |
+| 1     | ignored        | ignored        |
+| 2     | A00            | B00            |
+| 3     | A10            | B01            |
+| 4     | A01            | B10            |
+| 5     | A11            | B11            |
+| 6     | ignored        | ignored        |
+| 7     | `done` = 1 — read the result with `read_sel` |
 
-**Παράδειγμα:** `A = [[1,2],[3,-1]]`, `B = [[2,0],[1,-2]]` δίνει `C = [[4,-4],[5,2]]`.
+**Example:** `A = [[1,2],[3,-1]]`, `B = [[2,0],[1,-2]]` gives `C = [[4,-4],[5,2]]`.
 
-## Προσομοίωση (Icarus Verilog + Surfer)
+## Simulation (Icarus Verilog + Surfer)
 
-Το testbench είναι το `sim/tb_tpu.sv`. Χρειάζεται μόνο ο [Icarus Verilog](https://steveicarus.github.io/iverilog/) (`iverilog`, `vvp`). Από τον φάκελο `sim/`:
+The testbench is `sim/tb_tpu.sv`. It only needs [Icarus Verilog](https://steveicarus.github.io/iverilog/) (`iverilog`, `vvp`). From the `sim/` folder:
 
 ```bash
 iverilog -g2012 -s tb_tpu -o a.out tb_tpu.sv ../src/project.v ../src/PE.sv ../src/array.sv ../src/controller.sv
 vvp a.out
 ```
 
-Στο PowerShell των Windows, για να αποθηκευτεί και η έξοδος σε αρχείο: `vvp a.out | Tee-Object sim_log.txt`. Σε Linux: `vvp a.out | tee sim_log.txt`.
+In Windows PowerShell, to also save the output to a file: `vvp a.out | Tee-Object sim_log.txt`. On Linux: `vvp a.out | tee sim_log.txt`.
 
-Το testbench τρέχει 30 πολλαπλασιασμούς και για καθένα διαβάζει και τα 4 αποτελέσματα μέσω `read_sel`, συγκρίνοντάς τα με τον σωστό υπολογισμό. Στο τέλος εμφανίζει `ΟΛΑ ΤΑ TESTS ΠΕΡΑΣΑΝ` ή τις αποτυχίες. Τα σενάρια είναι:
+The testbench runs 30 multiplications and, for each one, reads all 4 results through `read_sel` and compares them with the correct value. At the end it prints either that all tests passed or the failures. The scenarios are:
 
-- το παράδειγμα του datasheet,
-- πολλαπλασιασμός με μοναδιαίο και μηδενικό πίνακα,
-- ακραίες τιμές (όλα −4 δίνει 32, το μέγιστο μέγεθος που χωράει σε 7 bit),
-- start που μένει ψηλά για πολλούς κύκλους,
-- 20 τυχαίοι πολλαπλασιασμοί συνεχόμενα χωρίς reset.
+- the datasheet example,
+- multiplication by the identity and zero matrices,
+- extreme values (all −4 gives 32, the largest magnitude that fits in 7 bits),
+- `start` held high for many cycles,
+- 20 random multiplications in a row without reset.
 
 ### Waveforms
 
-Το testbench γράφει το αρχείο `wave.vcd` στον φάκελο `sim/`. Άνοιξέ το με το [Surfer](https://surfer-project.org/): **File → Open file…** και διάλεξε το `wave.vcd`. Στη λίστα Scopes επέλεξε το module (π.χ. `tb_tpu`, `dut`, `ctrl`, `arr`) και από τη λίστα Variables πρόσθεσε τα σήματα που θες (`clk`, `rst_n`, `ui_in`, `uio_in`, `uo_out`, `cnt`, `acc00`…`acc11`).
+The testbench writes the file `wave.vcd` in the `sim/` folder. Open it with [Surfer](https://surfer-project.org/): **File → Open file…** and choose `wave.vcd`. In the Scopes list select the module (e.g. `tb_tpu`, `dut`, `ctrl`, `arr`) and from the Variables list add the signals you want (`clk`, `rst_n`, `ui_in`, `uio_in`, `uo_out`, `cnt`, `acc00`…`acc11`).
 
-### Tests του Tiny Tapeout (cocotb)
+### Tiny Tapeout tests (cocotb)
 
-Ο φάκελος `test/` περιέχει τα tests του template (cocotb) και τρέχουν αυτόματα στο GitHub Actions σε κάθε push. Δεν χρειάζεται να τα τρέξεις τοπικά.
+The `test/` folder contains the template's cocotb tests, which run automatically on GitHub Actions on every push. You do not need to run them locally.
 
 ## Reports
 
-Τα logs προσομοίωσης, οι κυματομορφές και τα reports του physical design αποθηκεύονται στον φάκελο [`reports/`](reports/). Τα στοιχεία του physical design προέρχονται από το GDS workflow του GitHub Actions (LibreLane 3.0.14, PDK sky130A, ρολόι 100 ns = 10 MHz). Αναλυτικά στο [`reports/physical_design/summary.md`](reports/physical_design/summary.md).
+Simulation logs, waveforms and physical design reports are stored in the [`reports/`](reports/) folder. The physical design figures come from the GDS workflow on GitHub Actions (LibreLane 3.0.14, sky130A PDK, 100 ns clock period = 10 MHz). Details are in [`reports/physical_design/summary.md`](reports/physical_design/summary.md).
 
-| Στοιχείο | Τιμή |
-|----------|------|
+| Item | Value |
+|------|-------|
 | Tests (RTL, `sim/tb_tpu.sv`) | 30/30 PASS |
-| Tests (gate-level, cocotb) | 6/6 PASS, 0 αποτυχίες |
-| Precheck του Tiny Tapeout | 17/17 ✅ (Magic DRC, KLayout FEOL/BEOL, pin/boundary/power/layer checks κ.ά.) |
-| Μέγεθος | 1x1 tile, die 161 × 111.52 µm (17 955 µm²) |
-| Area standard cells | 6 071 µm² (773 cells, χωρίς filler), utilization 36.8% |
-| Area μετά τη σύνθεση | 4 991 µm² (479 cells), εκ των οποίων 20% sequential |
-| Power (nominal, 1.8 V, 25 °C) | 160.9 µW συνολικά: 94.8 µW internal, 66.1 µW switching, 17.7 nW leakage |
-| STA setup | Κανένα violation σε κανένα από τα 9 corners· χειρότερο slack +56.04 ns (ss, 100 °C, 1.60 V) |
-| STA hold | Κανένα violation σε κανένα από τα 9 corners· χειρότερο slack +0.117 ns (ff, −40 °C, 1.95 V) |
-| LVS | 0 σφάλματα (όλοι οι μετρητές device/net/pin = 0) |
+| Tests (gate-level, cocotb) | 6/6 PASS, 0 failures |
+| Tiny Tapeout precheck | 17/17 ✅ (Magic DRC, KLayout FEOL/BEOL, pin/boundary/power/layer checks, etc.) |
+| Size | 1x1 tile, die 161 × 111.52 µm (17,955 µm²) |
+| Standard-cell area | 6,071 µm² (773 cells, excluding filler), utilization 36.8% |
+| Area after synthesis | 4,991 µm² (479 cells), of which 20% sequential |
+| Power (nominal, 1.8 V, 25 °C) | 160.9 µW total: 94.8 µW internal, 66.1 µW switching, 17.7 nW leakage |
+| STA setup | No violations in any of the 9 corners; worst slack +56.04 ns (ss, 100 °C, 1.60 V) |
+| STA hold | No violations in any of the 9 corners; worst slack +0.117 ns (ff, −40 °C, 1.95 V) |
+| LVS | 0 errors (all device/net/pin counters = 0) |
 | DRC | Magic DRC = 0, routing DRC = 0, antenna violations = 0 |
-| Max slew | 32 παραβιάσεις μόνο στο πιο αργό corner (ss, 100 °C, 1.60 V)· 0 στα typical και fast corners |
+| Max slew | 32 violations in the slowest corner only (ss, 100 °C, 1.60 V); 0 in the typical and fast corners |
 
-## Γνωστοί περιορισμοί
+## Known limitations
 
-- Δεν υπάρχει synchronizer στα `a`, `b`, `start`, `read_sel`· διαβάζονται απευθείας από τα pins.
-- Τα `a`/`b` πρέπει να δίνονται στους σωστούς κύκλους (2–5 μετά το start).
-- Δεν υπάρχει bias (`C = A·B + bias`).
-- Το αποτέλεσμα είναι έγκυρο μόνο όταν `done = 1`.
+- There is no synchronizer on `a`, `b`, `start` and `read_sel`; they are read directly from the pins.
+- `a`/`b` must be provided in the correct cycles (2–5 after start).
+- There is no bias (`C = A·B + bias`).
+- The result is only valid when `done = 1`.
 
-## Συγγραφείς
+## Authors
 
-- _ΟΝΟΜΑ ΕΠΩΝΥΜΟ_ — _ΤΜΗΜΑ / ΜΑΘΗΜΑ / ΙΔΡΥΜΑ_
+- Giorgos Vasileiadis — Department of Electrical and Computer Engineering, Democritus University of Thrace (DUTH)
 
-## Άδεια χρήσης
+## License
 
-Apache-2.0 (όπως το template του Tiny Tapeout).
+Apache-2.0 (same as the Tiny Tapeout template).
