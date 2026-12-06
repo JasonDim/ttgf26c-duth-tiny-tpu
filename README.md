@@ -2,6 +2,23 @@
 
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg)
 
+> ## Original student project: GF180MCU adaptation
+> This project was originally designed and developed by **Giorgos Vasileiadis** as part of the Integrated Circuit Design
+> course at Democritus University of Thrace, Greece.
+>
+> The original design and intellectual contributions belong to the credited student authors.
+>
+> This repository contains the GF180MCU / TTGF26c adaptation, physical implementation and verification of their
+> original design, coordinated by Iason Dimopoulos at the DUTh-FET Lab.
+>
+> The original student RTL has been preserved without functional modifications.
+>
+> **Original repository: [georgevassil/duth_tiny_tpu](https://github.com/georgevassil/duth_tiny_tpu)** (the students' original academic work). This repository is a
+> maintained GF180 adaptation, not a replacement for it. See [AUTHORS.md](AUTHORS.md) for full attribution.
+>
+> GF180 operating frequency: **10 MHz** (1x1 tile) · Verification summary: [verification/](verification/README.md)
+
+
 A digital chip for [Tiny Tapeout](https://tinytapeout.com) that multiplies two 2x2 matrices with **signed 3-bit** elements, using a **systolic array** of 4 processing elements (PEs). Each element of the result is a **signed 7-bit** value.
 
 - **Top module:** `tt_um_tpu_2x2`
